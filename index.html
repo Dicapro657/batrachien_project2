@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Batrachien — Play & Buy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style> body { background: linear-gradient(180deg,#081229,#05040a); } .card{ background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04);} </style>
+</head>
+<body class="min-h-screen text-white antialiased">
+  <div class="max-w-5xl mx-auto p-6">
+    <header class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-3xl font-extrabold text-yellow-400">🐸 Batrachien — Presale & Play</h1>
+        <p class="text-slate-400 text-sm">Buy tokens anytime — presale button always active.</p>
+      </div>
+      <div class="text-right">
+        <div class="text-xs text-slate-400">Puan</div><div id="points" class="font-semibold text-lg">0</div>
+        <div class="text-xs text-slate-400">Token</div><div id="tokens" class="font-semibold text-lg">0</div>
+        <div class="text-xs text-slate-400">Enerji</div><div id="energy" class="font-semibold text-lg">1000/1000</div>
+      </div>
+    </header>
+
+    <main class="grid md:grid-cols-3 gap-6">
+      <section class="md:col-span-2 card p-6 rounded-2xl">
+        <h2 class="text-xl font-bold mb-3">Galactic Hop</h2>
+        <div class="flex gap-4 items-center">
+          <button id="hopBtn" class="btn px-8 py-6 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 font-bold shadow-lg">🐸 HOP</button>
+          <div class="space-y-2">
+            <button id="boostBtn" class="px-4 py-2 rounded-lg bg-indigo-600">⚡ Boost (10 Token)</button>
+            <button id="spinBtn" class="px-4 py-2 rounded-lg bg-rose-600">🎡 Spin (5 Token)</button>
+            <button id="battleBtn" class="px-4 py-2 rounded-lg bg-violet-600">⚔️ Star Battle (10 Token)</button>
+          </div>
+        </div>
+
+        <div class="mt-6 card p-4 rounded-lg h-40 overflow-auto" id="log">Welcome — buy tokens is always available below.</div>
+
+        <div class="mt-6 grid grid-cols-3 gap-3">
+          <div class="card p-3 rounded-md">
+            <h4 class="font-semibold">Nebula Hunt</h4>
+            <p class="text-sm text-slate-300">20 Token • %70 • 200–400 pts</p>
+            <button data-mission="nebula" class="mt-2 w-full py-2 rounded bg-slate-700">Launch</button>
+          </div>
+          <div class="card p-3 rounded-md">
+            <h4 class="font-semibold">Starforge Raid</h4>
+            <p class="text-sm text-slate-300">40 Token • %50 • 500–1000 pts + rare</p>
+            <button data-mission="starforge" class="mt-2 w-full py-2 rounded bg-slate-700">Launch</button>
+          </div>
+          <div class="card p-3 rounded-md">
+            <h4 class="font-semibold">Black Hole Dive</h4>
+            <p class="text-sm text-slate-300">80 Token • %30 • Big reward</p>
+            <button data-mission="blackhole" class="mt-2 w-full py-2 rounded bg-slate-700">Launch</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card p-6 rounded-2xl">
+        <h3 class="text-lg font-bold">Buy Tokens (Always Active)</h3>
+        <div class="mt-3">
+          <label class="text-sm text-slate-300">Amount (tokens)</label>
+          <input id="buyAmount" type="number" class="mt-2 w-full p-2 rounded bg-black/20" value="100" min="1" />
+          <div class="mt-3 flex gap-2">
+            <button id="getLinkBtn" class="w-1/2 py-2 rounded bg-yellow-500">Get Pay Link</button>
+            <button id="autoCheckBtn" class="w-1/2 py-2 rounded bg-slate-700">Check Pending</button>
+          </div>
+          <div id="buyResp" class="mt-3 text-sm text-slate-300"></div>
+        </div>
+
+        <div class="mt-6">
+          <h4 class="font-semibold">Inventory</h4>
+          <div id="inventory" class="text-slate-300 mt-2">No items yet</div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="mt-6 text-center text-slate-500 text-sm">
+      1 Batrachien Token = 0.5 TON • Buy is always active — use the pay link to transfer TON.
+    </footer>
+  </div>
+
+  <script>
+    let USER_ID = localStorage.getItem('bat_user') || Math.floor(Math.random()*900000)+100000;
+    localStorage.setItem('bat_user', USER_ID.toString());
+
+    async function apiPost(path, body={}) {
+      body.userId = parseInt(USER_ID);
+      try{
+        const res = await fetch(path, { method:'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        return await res.json();
+      } catch (e) { return { error: 'Network' }; }
+    }
+
+    const el = id => document.getElementById(id);
+    const log = t => { el('log').innerHTML = `<div class="mb-2">• ${t}</div>` + el('log').innerHTML; };
+
+    document.getElementById('getLinkBtn').addEventListener('click', async () => {
+      const amt = parseInt(el('buyAmount').value) || 0;
+      if (amt <= 0) { el('buyResp').innerText = 'Invalid amount'; return; }
+      el('buyResp').innerText = 'Generating pay link...';
+      const r = await apiPost('/buy_token', { amount: amt });
+      if (r && r.ok) {
+        el('buyResp').innerHTML = `Pay link:<br><a href="${r.pay_link}" target="_blank">${r.pay_link}</a><br>Memo: <code>${r.memo}</code><br>Total: ${r.total_ton} TON`;
+        log(`Buy initiated: ${amt} tokens — ${r.total_ton} TON`);
+      } else {
+        el('buyResp').innerText = 'Buy failed: ' + (r.error || JSON.stringify(r));
+      }
+    });
+
+    document.getElementById('autoCheckBtn').addEventListener('click', async () => {
+      const res = await fetch('/pending_payments');
+      const data = await res.json();
+      el('buyResp').innerText = 'Pending: ' + (data.pending.length || 0);
+    });
+
+    // minimal other bindings (hop/spin/battle calls)
+    document.getElementById('hopBtn').addEventListener('click', async () => {
+      const r = await apiPost('/hop', {});
+      if (r && r.ok) { log(`Hop +${r.gain} pts`); refreshStats(); } else log('Hop failed: '+(r.error||JSON.stringify(r)));
+    });
+    document.getElementById('spinBtn').addEventListener('click', async () => {
+      const r = await apiPost('/spin', {});
+      if (r && r.ok) { log('Spin prize: '+JSON.stringify(r.prize)); refreshStats(); } else log('Spin failed: '+(r.error||JSON.stringify(r)));
+    });
+    document.getElementById('battleBtn').addEventListener('click', async () => {
+      const r = await apiPost('/star_battle', {});
+      if (r && r.win) log(`Star Battle WIN +${r.points} pts + ${r.tokens} tokens`);
+      else if (r && !r.win) log('Star Battle lost.');
+      else log('Battle failed: '+(r.error||JSON.stringify(r)));
+      refreshStats();
+    });
+
+    document.querySelectorAll('[data-mission]').forEach(b => b.addEventListener('click', async ev => {
+      const m = ev.currentTarget.dataset.mission;
+      const r = await apiPost('/mission', { mission: m });
+      if (r && r.success) log(`Mission success +${r.points} pts ${r.tokens? '+'+r.tokens+' tokens':''}`);
+      else log('Mission failed or error: ' + (r.error || JSON.stringify(r)));
+      refreshStats();
+    }));
+
+    async function refreshStats() {
+      const s = await apiPost('/stats', {});
+      if (!s || s.error) return;
+      el('points').innerText = s.batrapoints;
+      el('tokens').innerText = s.token_balance;
+      el('energy').innerText = `${s.energy}/${s.max_energy}`;
+    }
+    refreshStats();
+  </script>
+</body>
+</html>
